@@ -40,20 +40,16 @@ data State = MkState
   }
   deriving (Ord, Eq)
 
--- Could use List/Prelude break or span here instead
-step :: State -> Char -> State
-step state wp = go state
+step' :: State -> Char -> State
+step' st@(MkState path total) wp = MkState ('x' : tail remaining) (total + toInteger (length travelled)) --set the current position to x so we know to find the next waypoint of that type
  where
-  go st@(MkState w@(here : rest) total)
-    | here == wp = MkState ('x' : rest) total -- Replacing the current waypoint so we don't just stay here if the instructions repeat
-    | otherwise = go $ MkState rest (total + 1)
+  (travelled, remaining) = break (== wp) path
 
 solve :: Program -> Integer
-solve = _total . foldl' step initialState
+solve = _total . foldl' step' initialState
  where
   initialState = MkState ('x' : tail waypoints) 0
 
--- This still hangs which is weird
 instance Show State where
   show (MkState wp total) = show (sample, total)
    where
