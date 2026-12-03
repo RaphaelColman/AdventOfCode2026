@@ -11,7 +11,14 @@ import Common.Geometry (Grid, Point, enumerateMultilineStringToVectorMap)
 import Common.SetUtils as SU (mapMaybe)
 import Control.Lens ((^.))
 import Control.Monad (guard)
+import Control.Monad.Reader (
+  MonadReader (ask),
+  Reader,
+  guard,
+  runReader,
+ )
 import Data.Function ((&))
+import Data.Functor ((<&>))
 import Data.Map as M (filter, keysSet)
 import Data.Set as S (Set, filter, fromList, member, toList)
 import Debug.Trace (traceM, traceShow, traceShowM)
@@ -32,21 +39,23 @@ parseInput = do
   pure $ M.keysSet $ M.filter (== '#') grid
 
 part1 :: Set Point -> Int
-part1 trees =
-  trees
+part1 trees = flip runReader trees $ do
+  t <- ask
+  t
     & S.toList
-    & map (countValidSquares trees)
-    & sum
+    & traverse countValidSquares
+    <&> sum
 
 part2 = id
 
-countValidSquares :: Trees -> Point -> Int
-countValidSquares trees p@(V2 x y) = length possibleSquares
- where
-  possibleSquares =
+countValidSquares :: Point -> Reader Trees Int
+countValidSquares p@(V2 x y) = do
+  trees <- ask
+  pure $
     trees
       & SU.mapMaybe (deriveSquare p)
       & S.filter (all (`S.member` trees))
+      & length
 
 {- | provided p2 has the same x and a larger y compared to p1, returns the set of points
  deriving a square from these points. Otherwise returns Nothing
