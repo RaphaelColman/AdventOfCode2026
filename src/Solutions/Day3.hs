@@ -1,21 +1,72 @@
-module Solutions.Day3
-  ( aoc3
-  ) where
+module Solutions.Day3 (
+  aoc3,
+) where
 
-import           Common.AoCSolutions (AoCSolution (MkAoCSolution),
-                                      printSolutions)
-import           Text.Trifecta       (Parser)
+import Common.AoCSolutions (
+  AoCSolution (MkAoCSolution),
+  printSolutions,
+  printTestSolutions,
+ )
+import Common.Geometry (Grid, Point, enumerateMultilineStringToVectorMap)
+import Common.SetUtils as SU (mapMaybe)
+import Control.Lens ((^.))
+import Control.Monad (guard)
+import Data.Function ((&))
+import Data.Map as M (filter, keysSet)
+import Data.Set as S (Set, filter, fromList, member, toList)
+import Debug.Trace (traceM, traceShow, traceShowM)
+import Linear.V2 (V2 (V2), _x, _y)
+import Text.Trifecta (Parser, anyChar, some)
+
+type Trees = S.Set Point
 
 aoc3 :: IO ()
 aoc3 = do
   printSolutions 3 $ MkAoCSolution parseInput part1
-  printSolutions 3 $ MkAoCSolution parseInput part2
 
-parseInput :: Parser String
-parseInput = undefined
+-- printTestSolutions 3 $ MkAoCSolution parseInput part2
 
-part1 :: String -> String
-part1 = undefined
+parseInput :: Parser Trees
+parseInput = do
+  grid <- enumerateMultilineStringToVectorMap <$> some anyChar
+  pure $ M.keysSet $ M.filter (== '#') grid
 
-part2 :: String -> String
-part2 = undefined
+part1 :: Set Point -> Int
+part1 trees =
+  trees
+    & S.toList
+    & map (countValidSquares trees)
+    & sum
+
+part2 = id
+
+countValidSquares :: Trees -> Point -> Int
+countValidSquares trees p@(V2 x y) = length possibleSquares
+ where
+  possibleSquares =
+    trees
+      & SU.mapMaybe (deriveSquare p)
+      & S.filter (all (`S.member` trees))
+
+{- | provided p2 has the same x and a larger y compared to p1, returns the set of points
+ deriving a square from these points. Otherwise returns Nothing
+-}
+deriveSquare :: Point -> Point -> Maybe (S.Set Point)
+deriveSquare p@(V2 px py) o@(V2 ox oy) = do
+  guard $ (px == ox) && (oy > py)
+  let length = oy - py
+  pure $
+    S.fromList
+      [ p
+      , o
+      , V2 (px + length) py
+      , V2 (px + length) (py + length)
+      ]
+
+{-
+ - For a single point: look along the x axis and along the y axis for other points. This gets you your potential square sizes. Then
+ - check for the existance of a square for each size.
+ -
+ - Do we only need to check right and down (so +x and +y)? I think so. If I have some point where there is another one to the est, then
+ - checking that other point will still yield the square. Checking only east and south should prevent us finding duplicates
+ -}

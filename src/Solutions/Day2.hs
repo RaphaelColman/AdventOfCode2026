@@ -43,7 +43,7 @@ data State = MkState
   deriving (Ord, Eq)
 
 step :: State -> Char -> State
-step st@(MkState path total) wp = MkState ('x' : tail remaining) (total + toInteger (length travelled)) --set the current position to x so we know to find the next waypoint of that type
+step (MkState path total) wp = MkState ('x' : tail remaining) (total + toInteger (length travelled)) --set the current position to x so we know to find the next waypoint of that type
  where
   (travelled, remaining) = break (== wp) path
 
@@ -51,7 +51,7 @@ solve :: Program -> Integer
 solve = _total . foldl' step initialState
  where
   initialState = MkState ('x' : tail waypoints) 0
---
+
 -- You don't need to actually calculate what would be the best letter at each step.
 -- The best bath will always involve picking all the r's, then v's and so on (provided there is at least 1 r in the initial program)
 sortProgram :: String -> String
