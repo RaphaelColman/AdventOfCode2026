@@ -8,10 +8,13 @@ import Common.AoCSolutions (
   printSolutions,
   printTestSolutions,
  )
-import Data.Function ((&))
-import Data.List (find, nub)
-import Data.List as L (length)
-import Data.Maybe (mapMaybe)
+import Common.FunctorUtils (fmap2)
+import Control.Monad (zipWithM)
+import Data.Foldable (foldlM)
+import Data.List (find, inits)
+import Data.List.Split (chunksOf)
+import Data.Maybe (isJust, mapMaybe)
+import Safe (headMay)
 import Text.Parser.Char (oneOf)
 import Text.Parser.Combinators (some)
 import Text.Trifecta (CharParsing (..), Parser, TokenParsing (token))
@@ -19,41 +22,41 @@ import Text.Trifecta (CharParsing (..), Parser, TokenParsing (token))
 aoc4 :: IO ()
 aoc4 = do
   printSolutions 4 $ MkAoCSolution parseInput part1
-
--- printSolutions 4 $ MkAoCSolution parseInput part2
+  printSolutions 4 $ MkAoCSolution parseInput part2
 
 type Barcode = String
 
 parseInput :: Parser [Barcode]
 parseInput = some $ token $ some $ oneOf "roygbv?"
 
-part1 = solve
+part1 :: [Barcode] -> Maybe Int
+part1 barcodes = do
+  instructions <- traverse findShortestInstructions barcodes
+  pure $ sum $ map length instructions
 
-part2 :: String -> String
-part2 = id
-
-testInstructions :: String -> Barcode -> Bool
-testInstructions instr barcode =
-  instr
-    & cycle
-    & take (length barcode)
-    & compare
+part2 :: [Barcode] -> Maybe Int
+part2 barcodes = length <$> findShortestInstructions longBarcode
  where
-  compare :: String -> Bool
-  compare printed = and $ zipWith (\c1 c2 -> c2 == '?' || c1 == c2) printed barcode
+  longBarcode = concat barcodes
 
-generateCandidates :: Barcode -> [String]
-generateCandidates barcode = do
-  ln <- [1 .. (length barcode)]
-  let nb = nub barcode
-  case nb of
-    "?" -> pure "r"
-    _ -> variateRep ln nb
-
-solve :: [Barcode] -> Int
-solve = sum <$> mapMaybe findShortestInstructions
-
-findShortestInstructions :: Barcode -> Maybe Int
-findShortestInstructions barcode = length <$> find test (generateCandidates barcode)
+findShortestInstructions :: Barcode -> Maybe String
+findShortestInstructions barcode = do
+  headMay $ mapMaybe (`testInstruction` barcode) candidates 
  where
-  test = flip testInstructions barcode
+  candidates = (tail . inits) barcode
+
+compareChunk :: String -> String -> Maybe String
+compareChunk instr chunk = do
+  let (i, rest) = splitAt (length chunk) instr -- When we're at the end of the barcode the chunk we are comparing might be smaller than the instructions
+  result <- zipWithM compareChar instr chunk
+  pure $ result ++ rest
+ where
+  compareChar i c
+    | c == '?' || i == c = Just i -- Barcode was variable or they matched
+    | i == '?' = Just c -- Instruction was variable but this bit of the barcode wasn't. Lock it to that character
+    | otherwise = Nothing
+
+testInstruction :: String -> Barcode -> Maybe String
+testInstruction instr barcode = foldlM compareChunk instr chunks
+ where
+  chunks = chunksOf (length instr) barcode
