@@ -22,7 +22,7 @@ import Data.Functor ((<&>))
 import Data.Map as M (filter, keysSet)
 import Data.Set as S (Set, filter, fromList, member, toList)
 import Debug.Trace (traceM, traceShow, traceShowM)
-import Linear.V2 (V2 (V2), _x, _y)
+import Linear.V2 (V2 (V2), perp, _x, _y)
 import Text.Trifecta (Parser, anyChar, some)
 
 type Trees = S.Set Point
@@ -71,6 +71,12 @@ deriveSquare p@(V2 px py) o@(V2 ox oy) = do
       , V2 (px + length) py
       , V2 (px + length) (py + length)
       ]
+
+deriveSquare' :: Point -> Point -> S.Set Point
+deriveSquare' p@(V2 px py) o@(V2 ox oy) = S.fromList [p, o, p + prp, o + prp]
+ where
+  diff = o - p
+  prp = perp diff
 
 {-
  - For a single point: look along the x axis and along the y axis for other points. This gets you your potential square sizes. Then
