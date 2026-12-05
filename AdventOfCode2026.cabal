@@ -133,6 +133,7 @@ test-suite AdventOfCode2026-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      Solutions.Day5Spec
       Paths_AdventOfCode2026
   hs-source-dirs:
       test
@@ -147,6 +148,7 @@ test-suite AdventOfCode2026-test
     , directory
     , dotenv
     , finite-typelits
+    , hspec
     , lens
     , linear
     , monad-extras

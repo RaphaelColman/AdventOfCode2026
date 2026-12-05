@@ -67,3 +67,4 @@ tests:
     - -with-rtsopts=-N
     dependencies:
     - AdventOfCode2026
+    - hspec

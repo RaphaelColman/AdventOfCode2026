@@ -1,5 +1,8 @@
 module Solutions.Day5 (
   aoc5,
+  part1,
+  part2,
+  Button (Bksp, Append, Multiply, Divide, Replace, Oct),
 ) where
 
 import Combinatorics (variate, variateRep)
