@@ -31,6 +31,11 @@ import Linear.V2 (V2 (V2), perp, _x, _y)
 import Text.Trifecta (Parser, anyChar, some)
 
 type Trees = S.Set Point
+data State = MkState
+  { _trees :: !Trees
+  , _includeDiagonals :: !Bool
+  }
+  deriving (Eq, Ord, Show)
 
 aoc3 :: IO ()
 aoc3 = do
@@ -49,18 +54,18 @@ part2 :: Trees -> Int
 part2 = solve True
 
 solve :: Bool -> Trees -> Int
-solve includeDiagonal trees = flip runReader trees $ do
-  t <- ask
+solve includeDiagonal trees = flip runReader (MkState trees includeDiagonal) $ do
+  (MkState t _) <- ask
   uniqueSquares <-
     t
       & S.toList
-      & traverse (getValidSquares includeDiagonal)
+      & traverse getValidSquares
       <&> S.unions
   pure $ length uniqueSquares
 
-getValidSquares :: Bool -> Point -> Reader Trees (S.Set (S.Set Point))
-getValidSquares includeDiagonal p = do
-  trees <- ask
+getValidSquares :: Point -> Reader State (S.Set (S.Set Point))
+getValidSquares p = do
+  (MkState trees includeDiagonal) <- ask
   pure $
     trees
       & SU.mapMaybe (deriveSquare includeDiagonal p)

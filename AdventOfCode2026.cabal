@@ -135,6 +135,7 @@ test-suite AdventOfCode2026-test
   other-modules:
       Solutions.Day3Spec
       Solutions.Day5Spec
+      Utils
       Paths_AdventOfCode2026
   hs-source-dirs:
       test
