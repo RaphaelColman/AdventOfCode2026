@@ -133,6 +133,7 @@ test-suite AdventOfCode2026-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      Solutions.Day3Spec
       Solutions.Day5Spec
       Paths_AdventOfCode2026
   hs-source-dirs:

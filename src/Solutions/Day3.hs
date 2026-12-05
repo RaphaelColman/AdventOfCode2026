@@ -1,5 +1,8 @@
 module Solutions.Day3 (
   aoc3,
+  parseInput,
+  part1,
+  part2,
 ) where
 
 import Common.AoCSolutions (
@@ -39,53 +42,36 @@ parseInput = do
   grid <- enumerateMultilineStringToVectorMap <$> some anyChar
   pure $ M.keysSet $ M.filter (== '#') grid
 
--- part1 :: Set Point -> Int
-part1 trees = flip runReader trees $ do
+part1 :: Trees -> Int
+part1 = solve False
+
+part2 :: Trees -> Int
+part2 = solve True
+
+solve :: Bool -> Trees -> Int
+solve includeDiagonal trees = flip runReader trees $ do
   t <- ask
   uniqueSquares <-
     t
       & S.toList
-      & traverse getValidSquares
+      & traverse (getValidSquares includeDiagonal)
       <&> S.unions
   pure $ length uniqueSquares
 
-part2 trees = part1 trees
-
-getValidSquares :: Point -> Reader Trees (S.Set (S.Set Point))
-getValidSquares p = do
+getValidSquares :: Bool -> Point -> Reader Trees (S.Set (S.Set Point))
+getValidSquares includeDiagonal p = do
   trees <- ask
   pure $
     trees
-      & SU.mapMaybe (deriveSquare' p)
+      & SU.mapMaybe (deriveSquare includeDiagonal p)
       & S.filter (all (`S.member` trees))
 
-{- | provided p2 has the same x and a larger y compared to p1, returns the set of points
- deriving a square from these points. Otherwise returns Nothing
--}
--- deriveSquare :: Point -> Point -> Maybe (S.Set Point)
--- deriveSquare p@(V2 px py) o@(V2 ox oy) = do
---   guard $ (px == ox) && (oy > py)
---   let length = oy - py
---   pure $
---     S.fromList
---       [ p
---       , o
---       , V2 (px + length) py
---       , V2 (px + length) (py + length)
---       ]
-
-deriveSquare' :: Point -> Point -> Maybe (S.Set Point)
-deriveSquare' p@(V2 px py) o@(V2 ox oy)
+deriveSquare :: Bool -> Point -> Point -> Maybe (S.Set Point)
+deriveSquare includeDiagonal p@(V2 px py) o@(V2 ox oy)
   | p == o = Nothing
-  | otherwise = Just $ S.fromList [p, o, p + prp, o + prp]
+  | otherwise = do
+      guard (includeDiagonal || px == ox)
+      pure $ S.fromList [p, o, p + prp, o + prp]
  where
   diff = o - p
   prp = perp diff
-
-{-
- - For a single point: look along the x axis and along the y axis for other points. This gets you your potential square sizes. Then
- - check for the existance of a square for each size.
- -
- - Do we only need to check right and down (so +x and +y)? I think so. If I have some point where there is another one to the est, then
- - checking that other point will still yield the square. Checking only east and south should prevent us finding duplicates
- -}
