@@ -16,4 +16,4 @@ spec = do
       part2 testButtons `shouldBe` 35332647
 
 testButtons :: [Button]
-testButtons = [Append 9, Multiply 9, Divide 2, Replace 1 9, Oct, Bksp]
+testButtons = [Append '9', Multiply 9, Divide 2, Replace '1' '9', Oct, Bksp]

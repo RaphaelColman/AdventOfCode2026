@@ -1,9 +1,10 @@
 module Common.Debugging where
 
-import           Common.Geometry (Point, renderVectorMap)
-import qualified Data.Map        as M
-import           Debug.Trace     (traceIO, traceShow)
-import           GHC.IO.Unsafe   (unsafePerformIO)
+import Common.Geometry (Point, renderVectorMap, renderVectorSet)
+import qualified Data.Map as M
+import qualified Data.Set as S
+import Debug.Trace (traceIO, traceShow)
+import GHC.IO.Unsafe (unsafePerformIO)
 
 {-# NOINLINE traceLns #-}
 traceLns :: String -> a -> a
@@ -15,6 +16,9 @@ traceLns string expr =
 {-# NOINLINE traceVectorMap #-}
 traceVectorMap :: M.Map Point Char -> a -> a
 traceVectorMap vm = traceLns (renderVectorMap vm)
+
+traceVectorSet :: S.Set Point -> a -> a
+traceVectorSet vs = traceLns (renderVectorSet vs)
 
 traceShowIf :: (Show a) => Bool -> a -> b -> b
 traceShowIf pred showable rest =
