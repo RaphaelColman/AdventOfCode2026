@@ -79,16 +79,17 @@ library
     , containers
     , directory
     , dotenv
+    , extra
     , finite-typelits
     , lens
     , linear
-    , monad-extras
     , monad-loops
     , mtl
     , parser-combinators
     , parsers
     , regex-tdfa
     , safe
+    , search-algorithms
     , split
     , text
     , text-format
@@ -112,16 +113,17 @@ executable AdventOfCode2026-exe
     , containers
     , directory
     , dotenv
+    , extra
     , finite-typelits
     , lens
     , linear
-    , monad-extras
     , monad-loops
     , mtl
     , parser-combinators
     , parsers
     , regex-tdfa
     , safe
+    , search-algorithms
     , split
     , text
     , text-format
@@ -149,17 +151,18 @@ test-suite AdventOfCode2026-test
     , containers
     , directory
     , dotenv
+    , extra
     , finite-typelits
     , hspec
     , lens
     , linear
-    , monad-extras
     , monad-loops
     , mtl
     , parser-combinators
     , parsers
     , regex-tdfa
     , safe
+    , search-algorithms
     , split
     , text
     , text-format

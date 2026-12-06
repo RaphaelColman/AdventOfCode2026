@@ -25,8 +25,6 @@ parseInput = some letter
 
 part1 :: Program -> Integer
 part1 = solve
- where
-  st = MkState waypoints 0
 
 part2 :: Program -> Integer
 part2 = solve . sortProgram
@@ -57,5 +55,6 @@ solve = _total . foldl' step initialState
 sortProgram :: String -> String
 sortProgram program = do
   c <- "rvbgyo"
-  let count = M.findWithDefault 0 c $ freqs program
+  let frequencies = freqs program
+  let count = M.findWithDefault 0 c frequencies
   replicate count c

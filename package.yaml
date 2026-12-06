@@ -37,11 +37,12 @@ dependencies:
 - safe
 - finite-typelits
 - monad-loops
-- monad-extras
 - PSQueue
 - parser-combinators
 - parsers
 - regex-tdfa
+- search-algorithms
+- extra
 
 library:
   source-dirs: src
