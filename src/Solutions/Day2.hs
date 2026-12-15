@@ -5,15 +5,12 @@ module Solutions.Day2 (
 import Common.AoCSolutions (
   AoCSolution (MkAoCSolution),
   printSolutions,
-  printTestSolutions,
  )
-import Data.Foldable (foldl')
-import Debug.Trace (traceShow, trace)
-import Text.Parser.Char (CharParsing (anyChar), letter)
-import Text.Trifecta (Parser, some)
-import Data.Map as M (fromList, (!), (!?), findWithDefault)
-import Data.List (sortBy)
 import Common.ListUtils (freqs)
+import Data.Foldable (foldl')
+import qualified Data.Map as M
+import Text.Parser.Char (letter)
+import Text.Trifecta (Parser, some)
 
 aoc2 :: IO ()
 aoc2 = do
@@ -41,7 +38,7 @@ data State = MkState
   deriving (Ord, Eq)
 
 step :: State -> Char -> State
-step (MkState path total) wp = MkState ('x' : tail remaining) (total + toInteger (length travelled)) --set the current position to x so we know to find the next waypoint of that type
+step (MkState path total) wp = MkState ('x' : tail remaining) (total + toInteger (length travelled)) -- set the current position to x so we know to find the next waypoint of that type
  where
   (travelled, remaining) = break (== wp) path
 

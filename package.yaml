@@ -49,6 +49,7 @@ ghc-options:
   - -Wincomplete-patterns
   - -Wincomplete-uni-patterns
   - -Wincomplete-record-updates
+  - -Wunused-imports
 
 library:
   source-dirs: src

@@ -5,38 +5,29 @@ module Solutions.Day7 (
 ) where
 
 import Common.AoCSolutions (
-  AoCSolution (MkAoCSolution, MkAoCSolutionIO),
+  AoCSolution (MkAoCSolutionIO),
   printSolutions,
-  printTestSolutions,
  )
 import Common.Geometry (Point)
-import qualified Common.SetUtils as SU
 import Control.Lens ((^.))
-import Data.Foldable (Foldable (toList), find)
-import qualified Data.Foldable as Seq
+import Control.Monad.Trans.Maybe (MaybeT (MaybeT), runMaybeT)
+import Data.Foldable (Foldable (toList))
 import Data.Function ((&))
-import Data.IntMap (IntMap)
-import qualified Data.IntMap as IM
 import Data.List (sort)
 import Data.List.Extra (nub)
 import qualified Data.Map as M
-import Data.Maybe (fromMaybe)
 import Data.Ratio ((%))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as S
-import Debug.Trace (traceShow, traceShowM)
-import GHC.Base (divInt)
 import Linear.V2 (V2 (V2), _x, _y)
 import Math.LinearEquationSolver (Solver (Z3), solveRationalLinearEqs)
-import Safe (headMay)
 import Text.Parser.Combinators (choice, some)
-import Text.Trifecta (CharParsing (string), Parser, Parsing (try), TokenParsing (token), alphaNum, commaSep, integer, upper)
+import Text.Trifecta (CharParsing (string), Parser, Parsing (try), TokenParsing (token), commaSep, integer, upper)
 
 aoc7 :: IO ()
 aoc7 = do
-  -- printSolutions 7 $ MkAoCSolution parseInput part1
-
-  printTestSolutions 7 $ MkAoCSolutionIO parseInput part2
+  printSolutions 7 $ MkAoCSolutionIO parseInput part1
+  printSolutions 7 $ MkAoCSolutionIO parseInput part2
 
 data Clue
   = AtClue Point
@@ -80,32 +71,11 @@ parseBetweenClue = do
   b <- some upper
   pure $ ClueLine ref $ BetweenClue a b
 
-part1 = M.lookup "SHOVEL" . buildLocationMap
+part1 :: [ClueLine] -> IO (Maybe (Rational, Rational))
+part1 = solve "SHOVEL"
 
-part2 cls = solve "SHOVEL" cls
- where
-  (coeffs, results) = convertToMatrix cls
-  columnMap = makeColumnMap cls
-  solved = solveRationalLinearEqs Z3 coeffs results
-
-buildLocationMap :: [ClueLine] -> M.Map String Point
-buildLocationMap cls = memo
- where
-  memo =
-    M.fromList $
-      map
-        ( \cl@(ClueLine ref clue) -> case clue of
-            AtClue p -> (ref, p)
-            FromClue v from -> (ref, (memo M.! from) + v)
-            BetweenClue a b ->
-              let p1 = memo M.! a
-                  p2 = memo M.! b
-               in (ref, between p1 p2)
-        )
-        cls
-
-between :: Point -> Point -> Point
-between p1 p2 = (+ p1) $ (`divInt` 2) <$> (p2 - p1)
+part2 :: [ClueLine] -> IO (Maybe (Rational, Rational))
+part2 = solve "X"
 
 -- | Ensure that each variable has a unique column in the matrix
 makeColumnMap :: [ClueLine] -> M.Map String Int
@@ -122,32 +92,33 @@ makeColumnMap cls =
     FromClue _ a -> [ref, a]
     BetweenClue a b -> [ref, a, b]
 
--- I could do this lazily. Will try in a later iteration
-convertToMatrix :: [ClueLine] -> MatrixEquation
-convertToMatrix clueLines = foldr (convertToRow variableIndexes rowSize) ([], []) clueLines
- where
-  variableIndexes = makeColumnMap clueLines
-  rowSize = length (M.keys variableIndexes) -- Working this out now so we don't recalculate it with every line
-
-solve :: String -> [ClueLine] -> IO (Maybe Rational)
+solve :: String -> [ClueLine] -> IO (Maybe (Rational, Rational))
 solve key clueLines = do
+  runMaybeT $ do
+    x <- solve' key (^. _x) clueLines
+    lift $ 
+      print "hello"
+    y <- solve' key (^. _y) clueLines
+    pure (x, y)
+
+solve' :: String -> (Point -> Int) -> [ClueLine] -> MaybeT IO Rational
+solve' key getter clueLines = do
   let variableIndexes = makeColumnMap clueLines
   let rowSize = length (M.keys variableIndexes)
-  let (coeffs, results) = foldr (convertToRow variableIndexes rowSize) ([], []) clueLines
-  solved <- solveRationalLinearEqs Z3 coeffs results
-  pure $ fmap (\ll -> ll !! (variableIndexes M.! key)) solved
+  let (coeffs, results) = foldr (convertToRow variableIndexes rowSize getter) ([], []) clueLines
+  solved <- MaybeT $ solveRationalLinearEqs Z3 coeffs results
+  pure $ solved !! (variableIndexes M.! key)
 
-convertToRow :: M.Map String Int -> Int -> ClueLine -> MatrixEquation -> MatrixEquation
-convertToRow columns rowSize (ClueLine var clue) (coefficents, resultVector) = case clue of
-  -- A is 10606 -> [[0,0,0,1,0,0...]] [10606] where we've put 1 in the A column
+convertToRow :: M.Map String Int -> Int -> (Point -> Int) -> ClueLine -> MatrixEquation -> MatrixEquation
+convertToRow columns rowSize getter (ClueLine var clue) (coefficents, resultVector) = case clue of
   AtClue pt ->
     let coeffs = initialCoefficientRow & Seq.update column 1 & toList
         result = toRational (pt ^. _x)
-     in (coeffs : coefficents, toRational (pt ^. _x) : resultVector)
+     in (coeffs : coefficents, toRational (getter pt) : resultVector)
   FromClue pt other ->
     let coeffs = initialCoefficientRow & Seq.update column 1 & Seq.update (columns M.! other) -1 & toList
         result = toRational (pt ^. _x)
-     in (coeffs : coefficents, toRational (pt ^. _x) : resultVector)
+     in (coeffs : coefficents, toRational (getter pt) : resultVector)
   BetweenClue other1 other2 ->
     let coeffs = initialCoefficientRow & Seq.update column 1 & Seq.update other1Col (-1 % 2) & Seq.update other2Col (-1 % 2) & toList
         other1Col = columns M.! other1

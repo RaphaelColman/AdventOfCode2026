@@ -1,22 +1,21 @@
+{-# OPTIONS_GHC -Wno-incomplete-patterns #-}
+{-# OPTIONS_GHC -Wno-incomplete-uni-patterns #-}
+
 module Solutions.Day6 (
   aoc6,
 ) where
 
-import Algorithm.Search ( aStar )
+import Algorithm.Search (aStar)
 import Common.AoCSolutions (
   AoCSolution (MkAoCSolution),
   printSolutions,
-  printTestSolutions,
  )
-import Common.Geometry (Grid, Point)
-import Control.Monad (guard, join)
+import Control.Monad (join)
 import Control.Monad.Extra (findM)
 import Data.Function ((&))
-import Data.List (find)
 import qualified Data.Map as M
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as S
-import Debug.Trace (traceShow)
 import Linear (V2 (..))
 import Text.Trifecta (Parser, char, commaSep, integer, some)
 
