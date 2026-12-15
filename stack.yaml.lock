@@ -25,6 +25,13 @@ packages:
       size: 340
   original:
     hackage: PSQueue-1.2.0
+- completed:
+    hackage: linearEqSolver-2.2@sha256:d0b2ec8a91ed990583d1df576e345a05f8b764634d6e851b8862e8b84ff5bada,1273
+    pantry-tree:
+      sha256: c41bff08de6386525cac6c71fcca000b4371a646c1db9b3078e1f70e7982995b
+      size: 421
+  original:
+    hackage: linearEqSolver-2.2
 snapshots:
 - completed:
     sha256: a81fb3877c4f9031e1325eb3935122e608d80715dc16b586eb11ddbff8671ecd

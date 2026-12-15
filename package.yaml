@@ -43,6 +43,12 @@ dependencies:
 - regex-tdfa
 - search-algorithms
 - extra
+- linearEqSolver
+
+ghc-options:
+  - -Wincomplete-patterns
+  - -Wincomplete-uni-patterns
+  - -Wincomplete-record-updates
 
 library:
   source-dirs: src
