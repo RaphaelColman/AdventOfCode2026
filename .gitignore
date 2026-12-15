@@ -1,4 +1,6 @@
 .stack-work/
 *~
 .env
+.deps
 res/input/
+tags
