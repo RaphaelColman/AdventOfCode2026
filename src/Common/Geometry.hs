@@ -4,9 +4,6 @@ import Control.Lens ((^.))
 import Data.Foldable (maximumBy, minimumBy)
 import Data.List.Split (chunksOf)
 import qualified Data.Map as M hiding (mapMaybe)
-import Data.Maybe (mapMaybe)
-import Data.Sequence (Seq)
-import qualified Data.Sequence as Seq
 import qualified Data.Set as S
 import Linear (unit)
 import Linear.V2 (R1 (_x), R2 (_y), V2 (..))

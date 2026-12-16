@@ -96,8 +96,6 @@ solve :: String -> [ClueLine] -> IO (Maybe (Rational, Rational))
 solve key clueLines = do
   runMaybeT $ do
     x <- solve' key (^. _x) clueLines
-    lift $ 
-      print "hello"
     y <- solve' key (^. _y) clueLines
     pure (x, y)
 
