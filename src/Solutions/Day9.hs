@@ -1,5 +1,8 @@
+{-# LANGUAGE InstanceSigs #-}
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NegativeLiterals #-}
+{-# LANGUAGE OverloadedRecordDot #-}
+{-# LANGUAGE TemplateHaskell #-}
 
 module Solutions.Day9 (
   aoc9,
@@ -10,32 +13,105 @@ import Common.AoCSolutions (
   printSolutions,
   printTestSolutions,
  )
-import Common.Debugging (traceVectorMap)
-import Common.Geometry (Grid, Point, down, enumerateMultilineStringToVectorMap, left, right, up)
+import Common.Debugging (traceLns, traceShowIf, traceVectorMap)
+import Common.Geometry (Grid, Point, down, enumerateMultilineStringToVectorMap, left, renderVectorMap, right, up)
+import Control.Lens (makeLenses)
+import Control.Lens.Getter ((^.))
+import Control.Lens.Setter ((%~), (.~))
+import Control.Monad (guard)
+import Data.Foldable (find)
 import Data.Function ((&))
 import Data.List (partition, unfoldr)
 import qualified Data.Map as M
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Monoid (Sum (..))
 import qualified Data.Set as S
-import Debug.Trace (traceShow)
+import Debug.Trace (traceShow, traceShowM)
 import Linear (V2 (V2))
 import Text.Trifecta (CharParsing (anyChar), Parser, some)
 
 data Connector = Fixed Point | Unfixed Point deriving (Eq, Show, Ord)
 
+data BoardState = MkBoardState
+  { _grid :: !(Grid Char)
+  , _position :: !Point
+  , _facing :: !Point -- The direction we've just come in
+  , _steps :: !Integer
+  }
+  deriving (Eq, Ord)
+
+makeLenses ''BoardState
+
 aoc9 :: IO ()
 aoc9 = do
-  printSolutions 9 $ MkAoCSolution parseInput part1
-
--- printSolutions 9 $ MkAoCSolution parseInput part2
+  -- printSolutions 9 $ MkAoCSolution parseInput part1
+  printTestSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
 
-part1 grid = gridCost result
+part1 = gridCost . runGrid
+
+part2 grid' = gridCost $ (^. grid) $ runBoard filledIn
  where
-  result = runGrid grid
+  filledIn = runGrid grid' -- Fill in everything we can using the logic from part 1
+
+runBoard :: Grid Char -> BoardState
+runBoard grid = go [initialState]
+ where
+  initialState = MkBoardState grid (V2 1 0) right 0 -- The top left-hand corner will always be 'F', so its safe to start on the one next to it facing right
+  go :: [BoardState] -> BoardState
+  go [] = error "No valid states remain"
+  go states = case finished of
+    Just fin -> fin
+    Nothing -> go $ concatMap stepBoardState states
+   where
+    finished = find isTerminated states
+
+stepBoardState :: BoardState -> [BoardState]
+stepBoardState state = do
+  -- let currentTrace = traceShowIf (state._position == V2 0 0) state $ M.findWithDefault '#' state._position state._grid
+  let currentTrace = M.findWithDefault '#' state._position state._grid
+  guard (currentTrace /= '#')
+  guard $ not (isTerminatedEarly state)
+  guard $ validDirection currentTrace state._facing
+  -- We need another guard to check we haven't trespassed onto a trace facing the wrong direction (eg travelled left into '|')
+  -- guard (state._steps < 10) -- for debugging
+  case currentTrace of
+    '.' -> placeTile
+    _ -> pure $ travel currentTrace
+ where
+  placeTile :: [BoardState]
+  placeTile = do
+    trc <- possibleTraces state._facing
+    pure $ state & grid %~ M.insert state._position trc
+  travel :: Char -> BoardState
+  travel c =
+    state
+      & position %~ (+ moveDirection)
+      & facing .~ moveDirection
+      & steps %~ (+ 1)
+   where
+    -- All of these will be fixed because we're only in here for real traces, not '.' or '#'
+    moveDirection = connectors c & map getDirection & filter (/= -state._facing) & head
+  validDirection :: Char -> Point -> Bool
+  validDirection currentTrace facing = -facing `elem` map getDirection (connectors currentTrace)
+
+{-
+ - We have to have visited every non-obstructed tile in order to have
+ - a complete circuit
+-}
+isTerminated :: BoardState -> Bool
+isTerminated state = state._steps == nonObstructedTiles - 1
+ where
+  nonObstructedTiles = toInteger $ length $ M.filter (/= '#') state._grid
+
+{- | It might be possible to "short circuit" and make it back to the
+ - top-left hand corner without having completed the board. In that case this
+ - is an invalid attempt.
+-}
+isTerminatedEarly :: BoardState -> Bool
+isTerminatedEarly state = state._position == V2 0 0 && not (isTerminated state)
 
 adjacentConnectors :: Grid Char -> Point -> [Connector]
 adjacentConnectors grid p =
@@ -57,7 +133,7 @@ stepGrid :: Grid Char -> Grid Char
 stepGrid grid =
   M.mapWithKey
     ( \pt v -> case v of
-        '.' -> fromMaybe v $ findConnector $ adjacentConnectors grid pt
+        '.' -> fromMaybe v $ findTrace $ adjacentConnectors grid pt
         _ -> v
     )
     grid
@@ -74,15 +150,6 @@ runGrid grid =
     grid
     & last -- should be lastMay. Deal with later
 
-deriveTraces :: Grid Char -> Grid Char
-deriveTraces grid =
-  unfoldr
-    ( \g ->
-        stepGrid g & (\gs -> traceVectorMap gs $ if gs == g then Nothing else Just (g, gs))
-    )
-    grid
-    & last
-
 connectors :: Char -> [Connector]
 connectors c = case c of
   'F' -> map Fixed [right, down] -- right and down
@@ -97,8 +164,8 @@ connectors c = case c of
 
 -- If 2 total then good
 -- If 2 fixed good
-findConnector :: [Connector] -> Maybe Char
-findConnector cs
+findTrace :: [Connector] -> Maybe Char
+findTrace cs
   | length cs == 2 = map getDirection cs & S.fromList & findConnector'
   | length fixed == 2 = map getDirection fixed & S.fromList & findConnector'
   | otherwise = Nothing
@@ -112,6 +179,14 @@ findConnector cs
     | xs == S.fromList [up, down] = Just '|'
     | xs == S.fromList [left, right] = Just '-'
     | otherwise = Nothing
+
+possibleTraces :: Point -> [Char]
+possibleTraces facingDirection
+  | facingDirection == up = "|F7"
+  | facingDirection == down = "|LJ"
+  | facingDirection == right = "-7J"
+  | facingDirection == left = "-FL"
+  | otherwise = error $ "unexpected direction: " ++ show facingDirection
 
 -- This all feels wrong
 -- Do I want to write a functor?
@@ -145,4 +220,15 @@ gridCost grid =
     grid
     & getSum
 
-foo = Sum (5 :: Integer)
+instance Show BoardState where
+  show :: BoardState -> String
+  show state = "steps: " ++ show state._steps ++ " currentTile: " ++ [currentTile] ++ renderVectorMap newGrid
+   where
+    positionCharacter
+      | state._facing == right = '>'
+      | state._facing == left = '<'
+      | state._facing == up = '^'
+      | state._facing == down = 'v'
+      | otherwise = '?' -- we shouldn't get to here
+    newGrid = M.insert state._position positionCharacter state._grid
+    currentTile = state._grid M.! state._position
