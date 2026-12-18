@@ -32,6 +32,7 @@ import Data.Monoid (Sum (..))
 import qualified Data.Set as S
 import Debug.Trace (traceShow, traceShowM)
 import Linear (Trace (trace), V2 (V2))
+import Safe (lastMay)
 import Text.Trifecta (CharParsing (anyChar), Parser, some)
 
 data BoardState = MkBoardState
@@ -46,9 +47,9 @@ makeLenses ''BoardState
 
 aoc9 :: IO ()
 aoc9 = do
-  printTestSolutions 9 $ MkAoCSolution parseInput part1
+  -- printTestSolutions 9 $ MkAoCSolution parseInput part1
 
--- printSolutions 9 $ MkAoCSolution parseInput part2
+  printSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
@@ -77,20 +78,19 @@ runBoard grid = go [initialState]
 stepBoardState :: BoardState -> [BoardState]
 stepBoardState state = do
   let currentTrace = M.findWithDefault '#' state._position state._grid
-  -- let currentTrace = M.findWithDefault '#' state._position state._grid
   guard (currentTrace /= '#')
   guard $ not (isTerminatedEarly state)
   guard $ validDirection currentTrace state._facing
   guard $ state._steps < state._expectedNumberOfSteps -- We should never reach here actually because of isTerminatedEarly
   -- We need another guard to check we haven't trespassed onto a trace facing the wrong direction (eg travelled left into '|')
-  guard (state._steps < 115) -- for debugging
   case currentTrace of
     '.' -> placeTile
     _ -> pure $ travel currentTrace
+  -- pure $ nextState & grid %~ runGrid
  where
   placeTile :: [BoardState]
   placeTile = do
-    trc <- naivePossibleTraces state._facing
+    trc <- S.toList $ possibleTracesFromPoint state._grid state._position
     pure $ state & grid %~ M.insert state._position trc
   travel :: Char -> BoardState
   travel c =
@@ -150,30 +150,24 @@ stepGrid grid =
         _ -> v
     )
     grid
-    -- & traceVectorMap grid
+
+-- & traceVectorMap grid
 
 runGrid :: Grid Char -> Grid Char
 runGrid grid =
-  unfoldr
-    ( \grid' ->
-        let next = stepGrid grid'
-         in if next /= grid'
-              then Just (next, next)
-              else Nothing
-    )
-    grid
-    & last -- should be lastMay. Deal with later
+  grid
+    : unfoldr
+      ( \grid' ->
+          let next = stepGrid grid'
+           in if next == grid'
+                then Nothing
+                else Just (next, next)
+      )
+      grid
+    & last
 
 possibleTracesFromPoint :: Grid Char -> Point -> S.Set Char
 possibleTracesFromPoint grid = uncurry possibleTraces . adjacentConnectors grid
-
-naivePossibleTraces :: Point -> [Char]
-naivePossibleTraces facingDirection
-  | facingDirection == up = "|F7"
-  | facingDirection == down = "|LJ"
-  | facingDirection == right = "-7J"
-  | facingDirection == left = "-FL"
-  | otherwise = error $ "unexpected direction: " ++ show facingDirection
 
 possibleTraces :: [Point] -> [Point] -> S.Set Char
 possibleTraces connectors obstructions
