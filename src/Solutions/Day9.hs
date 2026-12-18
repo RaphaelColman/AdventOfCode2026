@@ -6,6 +6,11 @@
 
 module Solutions.Day9 (
   aoc9,
+  possibleTraces',
+  Connector (Fixed, Unfixed),
+  parseInput,
+  part1,
+  part2
 ) where
 
 import Common.AoCSolutions (
@@ -27,7 +32,7 @@ import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Monoid (Sum (..))
 import qualified Data.Set as S
 import Debug.Trace (traceShow, traceShowM)
-import Linear (V2 (V2))
+import Linear (Trace (trace), V2 (V2))
 import Text.Trifecta (CharParsing (anyChar), Parser, some)
 
 data Connector = Fixed Point | Unfixed Point deriving (Eq, Show, Ord)
@@ -37,29 +42,32 @@ data BoardState = MkBoardState
   , _position :: !Point
   , _facing :: !Point -- The direction we've just come in
   , _steps :: !Integer
+  , _expectedNumberOfSteps :: !Integer
   }
-  deriving (Eq, Ord)
 
 makeLenses ''BoardState
 
 aoc9 :: IO ()
 aoc9 = do
   -- printSolutions 9 $ MkAoCSolution parseInput part1
-  printTestSolutions 9 $ MkAoCSolution parseInput part2
+  printSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
 
 part1 = gridCost . runGrid
 
+-- For my test input, the expected number of steps is 19046
 part2 grid' = gridCost $ (^. grid) $ runBoard filledIn
  where
   filledIn = runGrid grid' -- Fill in everything we can using the logic from part 1
 
+-- Could try a DFS instead? Not sure that would be better
 runBoard :: Grid Char -> BoardState
 runBoard grid = go [initialState]
  where
-  initialState = MkBoardState grid (V2 1 0) right 0 -- The top left-hand corner will always be 'F', so its safe to start on the one next to it facing right
+  initialState = MkBoardState grid (V2 1 0) right 0 expectedNoOfSteps -- The top left-hand corner will always be 'F', so its safe to start on the one next to it facing right
+  expectedNoOfSteps = toInteger $ length $ M.filter (/= '#') grid
   go :: [BoardState] -> BoardState
   go [] = error "No valid states remain"
   go states = case finished of
@@ -70,13 +78,14 @@ runBoard grid = go [initialState]
 
 stepBoardState :: BoardState -> [BoardState]
 stepBoardState state = do
-  -- let currentTrace = traceShowIf (state._position == V2 0 0) state $ M.findWithDefault '#' state._position state._grid
   let currentTrace = M.findWithDefault '#' state._position state._grid
+  -- let currentTrace = M.findWithDefault '#' state._position state._grid
   guard (currentTrace /= '#')
   guard $ not (isTerminatedEarly state)
   guard $ validDirection currentTrace state._facing
+  guard $ state._steps < state._expectedNumberOfSteps -- We should never reach here actually because of isTerminatedEarly
   -- We need another guard to check we haven't trespassed onto a trace facing the wrong direction (eg travelled left into '|')
-  -- guard (state._steps < 10) -- for debugging
+  guard (state._steps < 115) -- for debugging
   case currentTrace of
     '.' -> placeTile
     _ -> pure $ travel currentTrace
@@ -102,9 +111,7 @@ stepBoardState state = do
  - a complete circuit
 -}
 isTerminated :: BoardState -> Bool
-isTerminated state = state._steps == nonObstructedTiles - 1
- where
-  nonObstructedTiles = toInteger $ length $ M.filter (/= '#') state._grid
+isTerminated state = state._steps == state._expectedNumberOfSteps - 1 -- We started in V2 1 0 so we've skipped 1 step
 
 {- | It might be possible to "short circuit" and make it back to the
  - top-left hand corner without having completed the board. In that case this
@@ -187,6 +194,28 @@ possibleTraces facingDirection
   | facingDirection == right = "-7J"
   | facingDirection == left = "-FL"
   | otherwise = error $ "unexpected direction: " ++ show facingDirection
+
+possibleTraces' :: [Point] -> [Point] -> S.Set Char
+possibleTraces' connectors obstructions
+  | length validForConnectors == 1 = M.keysSet validForConnectors
+  | otherwise = M.keysSet remaining
+ where
+  validForConnectors = filterTraceMap traceMap connectors
+  -- validForConnectors' = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp) traceMap connectors
+  remaining = foldr (\direction mp -> M.filter (\ds -> direction `S.notMember` ds) mp) validForConnectors obstructions
+  filterTraceMap :: M.Map Char (S.Set Point) -> [Point] -> M.Map Char (S.Set Point)
+  filterTraceMap = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp)
+
+traceMap :: M.Map Char (S.Set Point)
+traceMap =
+  M.fromList
+    [ ('F', S.fromList [right, down])
+    , ('7', S.fromList [left, down])
+    , ('L', S.fromList [right, up])
+    , ('J', S.fromList [left, up])
+    , ('|', S.fromList [up, down])
+    , ('-', S.fromList [left, right])
+    ]
 
 -- This all feels wrong
 -- Do I want to write a functor?
