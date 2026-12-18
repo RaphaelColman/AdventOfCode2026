@@ -6,11 +6,10 @@
 
 module Solutions.Day9 (
   aoc9,
-  possibleTraces',
-  Connector (Fixed, Unfixed),
+  possibleTraces,
   parseInput,
   part1,
-  part2
+  part2,
 ) where
 
 import Common.AoCSolutions (
@@ -35,8 +34,6 @@ import Debug.Trace (traceShow, traceShowM)
 import Linear (Trace (trace), V2 (V2))
 import Text.Trifecta (CharParsing (anyChar), Parser, some)
 
-data Connector = Fixed Point | Unfixed Point deriving (Eq, Show, Ord)
-
 data BoardState = MkBoardState
   { _grid :: !(Grid Char)
   , _position :: !Point
@@ -49,8 +46,9 @@ makeLenses ''BoardState
 
 aoc9 :: IO ()
 aoc9 = do
-  -- printSolutions 9 $ MkAoCSolution parseInput part1
-  printSolutions 9 $ MkAoCSolution parseInput part2
+  printTestSolutions 9 $ MkAoCSolution parseInput part1
+
+-- printSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
@@ -92,7 +90,7 @@ stepBoardState state = do
  where
   placeTile :: [BoardState]
   placeTile = do
-    trc <- possibleTraces state._facing
+    trc <- naivePossibleTraces state._facing
     pure $ state & grid %~ M.insert state._position trc
   travel :: Char -> BoardState
   travel c =
@@ -102,9 +100,11 @@ stepBoardState state = do
       & steps %~ (+ 1)
    where
     -- All of these will be fixed because we're only in here for real traces, not '.' or '#'
-    moveDirection = connectors c & map getDirection & filter (/= -state._facing) & head
+    moveDirection = traceMap M.! c & S.filter (/= -state._facing) & S.toList & head
   validDirection :: Char -> Point -> Bool
-  validDirection currentTrace facing = -facing `elem` map getDirection (connectors currentTrace)
+  validDirection currentTrace facing
+    | currentTrace == '.' = True
+    | otherwise = (-facing) `S.member` (traceMap M.! currentTrace)
 
 {-
  - We have to have visited every non-obstructed tile in order to have
@@ -120,30 +120,37 @@ isTerminated state = state._steps == state._expectedNumberOfSteps - 1 -- We star
 isTerminatedEarly :: BoardState -> Bool
 isTerminatedEarly state = state._position == V2 0 0 && not (isTerminated state)
 
-adjacentConnectors :: Grid Char -> Point -> [Connector]
+-- Returns a tuple of connectors and obstructions
+adjacentConnectors :: Grid Char -> Point -> ([Point], [Point])
 adjacentConnectors grid p =
-  concat $
-    mapMaybe
-      ( \direction -> do
-          connectors <- connectors <$> M.lookup (p + direction) grid
-          pure $
-            mapMaybe
-              ( \case
-                  Fixed p -> if (-direction) == p then Just (Fixed direction) else Nothing
-                  Unfixed p -> if (-direction) == p then Just (Unfixed direction) else Nothing
-              )
-              connectors
-      )
-      [up, right, down, left]
+  foldr
+    ( \direction (cs, obs) ->
+        let tile = M.findWithDefault '#' (p + direction) grid
+            result
+              | tile == '#' = (cs, direction : obs)
+              | tile == '.' = (cs, obs)
+              | otherwise =
+                  if (-direction) `S.member` (traceMap M.! tile)
+                    then (direction : cs, obs)
+                    else (cs, direction : obs)
+         in result
+    )
+    ([], [])
+    [up, down, right, left]
 
 stepGrid :: Grid Char -> Grid Char
 stepGrid grid =
   M.mapWithKey
     ( \pt v -> case v of
-        '.' -> fromMaybe v $ findTrace $ adjacentConnectors grid pt
+        '.' ->
+          let traces = uncurry possibleTraces $ adjacentConnectors grid pt
+           in if length traces == 1
+                then S.findMax traces
+                else '.'
         _ -> v
     )
     grid
+    -- & traceVectorMap grid
 
 runGrid :: Grid Char -> Grid Char
 runGrid grid =
@@ -157,51 +164,23 @@ runGrid grid =
     grid
     & last -- should be lastMay. Deal with later
 
-connectors :: Char -> [Connector]
-connectors c = case c of
-  'F' -> map Fixed [right, down] -- right and down
-  '7' -> map Fixed [left, down] -- left, down
-  'L' -> map Fixed [right, up]
-  'J' -> map Fixed [left, up]
-  '|' -> map Fixed [up, down]
-  '-' -> map Fixed [left, right]
-  '.' -> map Unfixed [up, down, left, right] -- unknown for the moment so can connect anywhere
-  '#' -> []
-  c -> error $ "unexpected char: " ++ [c]
+possibleTracesFromPoint :: Grid Char -> Point -> S.Set Char
+possibleTracesFromPoint grid = uncurry possibleTraces . adjacentConnectors grid
 
--- If 2 total then good
--- If 2 fixed good
-findTrace :: [Connector] -> Maybe Char
-findTrace cs
-  | length cs == 2 = map getDirection cs & S.fromList & findConnector'
-  | length fixed == 2 = map getDirection fixed & S.fromList & findConnector'
-  | otherwise = Nothing
- where
-  (fixed, unfixed) = partition isFixed cs
-  findConnector' xs
-    | xs == S.fromList [right, down] = Just 'F'
-    | xs == S.fromList [left, down] = Just '7'
-    | xs == S.fromList [right, up] = Just 'L'
-    | xs == S.fromList [left, up] = Just 'J'
-    | xs == S.fromList [up, down] = Just '|'
-    | xs == S.fromList [left, right] = Just '-'
-    | otherwise = Nothing
-
-possibleTraces :: Point -> [Char]
-possibleTraces facingDirection
+naivePossibleTraces :: Point -> [Char]
+naivePossibleTraces facingDirection
   | facingDirection == up = "|F7"
   | facingDirection == down = "|LJ"
   | facingDirection == right = "-7J"
   | facingDirection == left = "-FL"
   | otherwise = error $ "unexpected direction: " ++ show facingDirection
 
-possibleTraces' :: [Point] -> [Point] -> S.Set Char
-possibleTraces' connectors obstructions
+possibleTraces :: [Point] -> [Point] -> S.Set Char
+possibleTraces connectors obstructions
   | length validForConnectors == 1 = M.keysSet validForConnectors
   | otherwise = M.keysSet remaining
  where
-  validForConnectors = filterTraceMap traceMap connectors
-  -- validForConnectors' = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp) traceMap connectors
+  validForConnectors = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp) traceMap connectors
   remaining = foldr (\direction mp -> M.filter (\ds -> direction `S.notMember` ds) mp) validForConnectors obstructions
   filterTraceMap :: M.Map Char (S.Set Point) -> [Point] -> M.Map Char (S.Set Point)
   filterTraceMap = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp)
@@ -216,16 +195,6 @@ traceMap =
     , ('|', S.fromList [up, down])
     , ('-', S.fromList [left, right])
     ]
-
--- This all feels wrong
--- Do I want to write a functor?
-isFixed :: Connector -> Bool
-isFixed (Fixed _) = True
-isFixed (Unfixed _) = False
-
-getDirection :: Connector -> Point
-getDirection (Fixed p) = p
-getDirection (Unfixed p) = p
 
 baseTraceCost :: Char -> Integer
 baseTraceCost c = case c of
