@@ -17,22 +17,21 @@ import Common.AoCSolutions (
   printSolutions,
   printTestSolutions,
  )
-import Common.Debugging (traceLns, traceShowIf, traceVectorMap)
-import Common.Geometry (Grid, Point, down, enumerateMultilineStringToVectorMap, left, renderVectorMap, right, up)
+import Common.Debugging (traceLns, traceLnsM, traceShowIf, traceVectorMap)
+import Common.Geometry (Grid, Point, down, enumerateMultilineStringToVectorMap, gridNeighbours, gridOrthogonalNeighbours, left, renderVectorMap, right, up)
 import Control.Lens (makeLenses)
 import Control.Lens.Getter ((^.))
 import Control.Lens.Setter ((%~), (.~))
 import Control.Monad (guard)
 import Data.Foldable (find)
 import Data.Function ((&))
-import Data.List (partition, unfoldr)
+import Data.List (partition, singleton, unfoldr)
 import qualified Data.Map as M
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe)
 import Data.Monoid (Sum (..))
 import qualified Data.Set as S
 import Debug.Trace (traceShow, traceShowM)
 import Linear (Trace (trace), V2 (V2))
-import Safe (lastMay)
 import Text.Trifecta (CharParsing (anyChar), Parser, some)
 
 data BoardState = MkBoardState
@@ -49,7 +48,7 @@ aoc9 :: IO ()
 aoc9 = do
   -- printTestSolutions 9 $ MkAoCSolution parseInput part1
 
-  printSolutions 9 $ MkAoCSolution parseInput part2
+  printTestSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
@@ -86,12 +85,16 @@ stepBoardState state = do
   case currentTrace of
     '.' -> placeTile
     _ -> pure $ travel currentTrace
-  -- pure $ nextState & grid %~ runGrid
  where
+  -- Things to try: check neighbouring tiles with '.'. If one of those has only one available path, then it must be the one we connect to
+  -- And (might be the same thing): calling runBoard between each placement is too expensive. But we could just call runBoard for any neighbouring
+  -- tiles with '.' in them.
   placeTile :: [BoardState]
   placeTile = do
     trc <- S.toList $ possibleTracesFromPoint state._grid state._position
-    pure $ state & grid %~ M.insert state._position trc
+    let newState = state & grid %~ M.insert state._position trc
+    maybe [] singleton $ runGridForSurroundingArea newState
+  -- pure newState
   travel :: Char -> BoardState
   travel c =
     state
@@ -105,6 +108,31 @@ stepBoardState state = do
   validDirection currentTrace facing
     | currentTrace == '.' = True
     | otherwise = (-facing) `S.member` (traceMap M.! currentTrace)
+
+{- | If we have just placed a new trace, we should check if neighbouring tiles
+can be derived. We might also hit an invalid state (eg 3 traces connecting to a . or
+a . with > 3 obstructions). In that case we return a nothing.
+-}
+runGridForSurroundingArea :: BoardState -> Maybe BoardState
+runGridForSurroundingArea state = do
+  newGrid <- go [state._position] state._grid
+  pure $ state & grid .~ newGrid
+ where
+  go :: [Point] -> M.Map Point Char -> Maybe (M.Map Point Char)
+  go tiles grid' = do
+    let unplacedNeighbours = concatMap (M.keys . M.filter (== '.') . gridOrthogonalNeighbours grid') tiles
+    updated <- M.fromList . filter ((/= '.') . snd) <$> traverse updateTile unplacedNeighbours
+    let newGrid = updated `M.union` grid'
+    case length updated of
+      0 -> Just newGrid
+      _ -> go (M.keys updated) newGrid -- go with updated is wrong. We need to call go with neighbours of updated
+  updateTile :: Point -> Maybe (Point, Char)
+  updateTile pt
+    | null possibleTraces = Nothing
+    | length possibleTraces == 1 = Just (pt, S.findMax possibleTraces)
+    | otherwise = Just (pt, '.')
+   where
+    possibleTraces = possibleTracesFromPoint state._grid pt
 
 {-
  - We have to have visited every non-obstructed tile in order to have
@@ -151,8 +179,6 @@ stepGrid grid =
     )
     grid
 
--- & traceVectorMap grid
-
 runGrid :: Grid Char -> Grid Char
 runGrid grid =
   grid
@@ -176,8 +202,6 @@ possibleTraces connectors obstructions
  where
   validForConnectors = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp) traceMap connectors
   remaining = foldr (\direction mp -> M.filter (\ds -> direction `S.notMember` ds) mp) validForConnectors obstructions
-  filterTraceMap :: M.Map Char (S.Set Point) -> [Point] -> M.Map Char (S.Set Point)
-  filterTraceMap = foldr (\direction mp -> M.filter (\ds -> direction `S.member` ds) mp)
 
 traceMap :: M.Map Char (S.Set Point)
 traceMap =

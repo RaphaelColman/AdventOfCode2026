@@ -23,6 +23,8 @@ spec = do
     it "Should choose no traces if there > 2 obstructions" $ do
       possibleTraces [] [up, down, left, right] `shouldBe` S.fromList []
       possibleTraces [] [up, down, left] `shouldBe` S.fromList []
+    it "Should choose no traces if there are > 2 connectors" $ do
+      possibleTraces [up, down, left] [] `shouldBe` S.empty
     it "Should choose all three traces if there is 1 fixed connector and no obstructions" $ do
       possibleTraces [left] [] `shouldBe` S.fromList "-J7"
     it "Should choose two traces if there is 1 connector and 1 obstruction" $ do

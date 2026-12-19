@@ -3,8 +3,9 @@ module Common.Debugging where
 import Common.Geometry (Point, renderVectorMap, renderVectorSet)
 import qualified Data.Map as M
 import qualified Data.Set as S
-import Debug.Trace (traceIO, traceShow)
+import Debug.Trace (traceShow)
 import GHC.IO.Unsafe (unsafePerformIO)
+import Data.Function ((&))
 
 {-# NOINLINE traceLns #-}
 traceLns :: String -> a -> a
@@ -25,3 +26,7 @@ traceShowIf pred showable rest =
   if pred
     then traceShow showable rest
     else rest
+
+{-# NOINLINE traceLnsM #-}
+traceLnsM :: (Applicative f) => String -> f ()
+traceLnsM s = pure () & traceLns s
