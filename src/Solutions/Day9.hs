@@ -23,11 +23,12 @@ import Control.Lens (makeLenses)
 import Control.Lens.Getter ((^.))
 import Control.Lens.Setter ((%~), (.~))
 import Control.Monad (guard)
+import Control.Monad.Cont (when)
 import Data.Foldable (find)
 import Data.Function ((&))
 import Data.List (partition, singleton, unfoldr)
 import qualified Data.Map as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Monoid (Sum (..))
 import qualified Data.Set as S
 import Debug.Trace (traceShow, traceShowM)
@@ -48,7 +49,7 @@ aoc9 :: IO ()
 aoc9 = do
   -- printTestSolutions 9 $ MkAoCSolution parseInput part1
 
-  printTestSolutions 9 $ MkAoCSolution parseInput part2
+  printSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
@@ -56,26 +57,38 @@ parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
 part1 = gridCost . runGrid
 
 -- For my test input, the expected number of steps is 19046
-part2 grid' = gridCost $ (^. grid) $ runBoard filledIn
+part2 grid' = gridCost . (^. grid) <$> runBoardDfs filledIn
  where
   filledIn = runGrid grid' -- Fill in everything we can using the logic from part 1
 
 -- Could try a DFS instead? Not sure that would be better
 runBoard :: Grid Char -> BoardState
-runBoard grid = go [initialState]
+runBoard grid = go [initialState] 1
  where
   initialState = MkBoardState grid (V2 1 0) right 0 expectedNoOfSteps -- The top left-hand corner will always be 'F', so its safe to start on the one next to it facing right
   expectedNoOfSteps = toInteger $ length $ M.filter (/= '#') grid
-  go :: [BoardState] -> BoardState
-  go [] = error "No valid states remain"
-  go states = case finished of
+  go :: [BoardState] -> Integer -> BoardState
+  go [] _ = error "No valid states remain"
+  go states maxBranches = traceShow maxBranches $ case finished of
     Just fin -> fin
-    Nothing -> go $ concatMap stepBoardState states
+    Nothing -> go (concatMap stepBoardState states) $ max (toInteger (length states)) maxBranches
    where
     finished = find isTerminated states
 
+runBoardDfs :: Grid Char -> Maybe BoardState
+runBoardDfs grid = go initialState
+ where
+  go state
+    | isTerminated state = Just state
+    | otherwise = find isTerminated $ mapMaybe go nextStates
+   where
+    nextStates = stepBoardState state
+  initialState = MkBoardState grid (V2 1 0) right 0 expectedNoOfSteps -- The top left-hand corner will always be 'F', so its safe to start on the one next to it facing right
+  expectedNoOfSteps = toInteger $ length $ M.filter (/= '#') grid
+
 stepBoardState :: BoardState -> [BoardState]
 stepBoardState state = do
+  -- when (state._steps > 1500) $ traceShowM state
   let currentTrace = M.findWithDefault '#' state._position state._grid
   guard (currentTrace /= '#')
   guard $ not (isTerminatedEarly state)
@@ -86,15 +99,11 @@ stepBoardState state = do
     '.' -> placeTile
     _ -> pure $ travel currentTrace
  where
-  -- Things to try: check neighbouring tiles with '.'. If one of those has only one available path, then it must be the one we connect to
-  -- And (might be the same thing): calling runBoard between each placement is too expensive. But we could just call runBoard for any neighbouring
-  -- tiles with '.' in them.
   placeTile :: [BoardState]
   placeTile = do
     trc <- S.toList $ possibleTracesFromPoint state._grid state._position
     let newState = state & grid %~ M.insert state._position trc
     maybe [] singleton $ runGridForSurroundingArea newState
-  -- pure newState
   travel :: Char -> BoardState
   travel c =
     state
@@ -115,24 +124,28 @@ a . with > 3 obstructions). In that case we return a nothing.
 -}
 runGridForSurroundingArea :: BoardState -> Maybe BoardState
 runGridForSurroundingArea state = do
-  newGrid <- go [state._position] state._grid
+  let ns = unplacedNeighbours state._grid state._position
+  newGrid <- go ns state._grid
   pure $ state & grid .~ newGrid
  where
+  unplacedNeighbours grid' = M.keys . M.filter (== '.') . gridOrthogonalNeighbours grid'
   go :: [Point] -> M.Map Point Char -> Maybe (M.Map Point Char)
-  go tiles grid' = do
-    let unplacedNeighbours = concatMap (M.keys . M.filter (== '.') . gridOrthogonalNeighbours grid') tiles
-    updated <- M.fromList . filter ((/= '.') . snd) <$> traverse updateTile unplacedNeighbours
-    let newGrid = updated `M.union` grid'
-    case length updated of
-      0 -> Just newGrid
-      _ -> go (M.keys updated) newGrid -- go with updated is wrong. We need to call go with neighbours of updated
-  updateTile :: Point -> Maybe (Point, Char)
-  updateTile pt
-    | null possibleTraces = Nothing
-    | length possibleTraces == 1 = Just (pt, S.findMax possibleTraces)
-    | otherwise = Just (pt, '.')
+  go [] grid' = Just grid'
+  go (tile : rest) grid' = do
+    (pt, ch) <- updateTile tile
+    let moreNeighbours = unplacedNeighbours grid' pt
+    let newGrid = M.insert pt ch grid'
+    if ch == '.'
+      then go rest grid' --This tile did not change. Do not bother checking its neighbours
+      else go (rest ++ moreNeighbours) newGrid --This tile did change from '.' to something
    where
-    possibleTraces = possibleTracesFromPoint state._grid pt
+    updateTile :: Point -> Maybe (Point, Char)
+    updateTile pt
+      | null possibleTraces = Nothing
+      | length possibleTraces == 1 = Just (pt, S.findMax possibleTraces)
+      | otherwise = Just (pt, '.')
+     where
+      possibleTraces = possibleTracesFromPoint grid' pt
 
 {-
  - We have to have visited every non-obstructed tile in order to have
@@ -193,7 +206,9 @@ runGrid grid =
     & last
 
 possibleTracesFromPoint :: Grid Char -> Point -> S.Set Char
-possibleTracesFromPoint grid = uncurry possibleTraces . adjacentConnectors grid
+possibleTracesFromPoint grid pt = result
+  where
+    result = uncurry possibleTraces $ adjacentConnectors grid pt
 
 possibleTraces :: [Point] -> [Point] -> S.Set Char
 possibleTraces connectors obstructions
@@ -238,7 +253,7 @@ gridCost grid =
 
 instance Show BoardState where
   show :: BoardState -> String
-  show state = "steps: " ++ show state._steps ++ " currentTile: " ++ [currentTile] ++ renderVectorMap newGrid
+  show state = "steps: " ++ show state._steps ++ " currentTile: " ++ [currentTile] ++ "position: " ++ show state._position ++ renderVectorMap newGrid
    where
     positionCharacter
       | state._facing == right = '>'

@@ -36,4 +36,4 @@ spec = do
       part1 grid `shouldBe` 1853455
     it "Should solve part 2 correctly" $ do
       grid <- parseTestFile 9 parseInput
-      part2 grid `shouldBe` 2663193
+      part2 grid `shouldBe` Just 2663193
