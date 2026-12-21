@@ -1,9 +1,13 @@
+{-# LANGUAGE QuasiQuotes #-}
+
 module Solutions.Day9Spec (spec) where
 
-import Common.Geometry (down, left, right, up)
+import Common.Geometry (down, enumerateMultilineStringToVectorMap, left, right, up)
+import qualified Data.Map as M
 import qualified Data.Set as S
 import Solutions.Day9
 import Test.Hspec (Spec, describe, it, pending, shouldBe)
+import Text.RawString.QQ
 import Utils (parseTestFile)
 
 spec :: Spec
@@ -37,3 +41,14 @@ spec = do
     it "Should solve part 2 correctly" $ do
       grid <- parseTestFile 9 parseInput
       part2 grid `shouldBe` Just 2663193
+
+  describe "detecting loops" $ do
+    it "should detect a basic loop" $ do
+      -- let grid = enumerateMultilineStringToVectorMap easyLoop
+      easyLoop `shouldBe` ""
+
+easyLoop :: String
+easyLoop =
+  [r|F--7
+|..|
+L--J|]

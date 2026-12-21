@@ -89,6 +89,7 @@ library
     , mtl
     , parser-combinators
     , parsers
+    , raw-strings-qq
     , regex-tdfa
     , safe
     , search-algorithms
@@ -124,6 +125,7 @@ executable AdventOfCode2026-exe
     , mtl
     , parser-combinators
     , parsers
+    , raw-strings-qq
     , regex-tdfa
     , safe
     , search-algorithms
@@ -165,6 +167,7 @@ test-suite AdventOfCode2026-test
     , mtl
     , parser-combinators
     , parsers
+    , raw-strings-qq
     , regex-tdfa
     , safe
     , search-algorithms

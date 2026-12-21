@@ -3,11 +3,13 @@
 {-# LANGUAGE NegativeLiterals #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE TemplateHaskell #-}
+{-# LANGUAGE QuasiQuotes #-}
 
 module Solutions.Day9 (
   aoc9,
   possibleTraces,
   parseInput,
+  closedLoop,
   part1,
   part2,
 ) where
@@ -34,6 +36,7 @@ import qualified Data.Set as S
 import Debug.Trace (traceShow, traceShowM)
 import Linear (Trace (trace), V2 (V2))
 import Text.Trifecta (CharParsing (anyChar), Parser, some)
+import Text.RawString.QQ 
 
 data BoardState = MkBoardState
   { _grid :: !(Grid Char)
@@ -49,7 +52,7 @@ aoc9 :: IO ()
 aoc9 = do
   -- printTestSolutions 9 $ MkAoCSolution parseInput part1
 
-  printSolutions 9 $ MkAoCSolution parseInput part2
+  printTestSolutions 9 $ MkAoCSolution parseInput part2
 
 parseInput :: Parser (Grid Char)
 parseInput = enumerateMultilineStringToVectorMap <$> some anyChar
@@ -80,7 +83,7 @@ runBoardDfs grid = go initialState
  where
   go state
     | isTerminated state = Just state
-    | otherwise = find isTerminated $ mapMaybe go nextStates
+    | otherwise = traceShow state $ find isTerminated $ mapMaybe go nextStates
    where
     nextStates = stepBoardState state
   initialState = MkBoardState grid (V2 1 0) right 0 expectedNoOfSteps -- The top left-hand corner will always be 'F', so its safe to start on the one next to it facing right
@@ -101,7 +104,7 @@ stepBoardState state = do
  where
   placeTile :: [BoardState]
   placeTile = do
-    trc <- S.toList $ possibleTracesFromPoint state._grid state._position
+    trc <- S.toList $ possibleTracesFromPoint state._grid state._position state._expectedNumberOfSteps
     let newState = state & grid %~ M.insert state._position trc
     maybe [] singleton $ runGridForSurroundingArea newState
   travel :: Char -> BoardState
@@ -136,8 +139,8 @@ runGridForSurroundingArea state = do
     let moreNeighbours = unplacedNeighbours grid' pt
     let newGrid = M.insert pt ch grid'
     if ch == '.'
-      then go rest grid' --This tile did not change. Do not bother checking its neighbours
-      else go (rest ++ moreNeighbours) newGrid --This tile did change from '.' to something
+      then go rest grid' -- This tile did not change. Do not bother checking its neighbours
+      else go (rest ++ moreNeighbours) newGrid -- This tile did change from '.' to something
    where
     updateTile :: Point -> Maybe (Point, Char)
     updateTile pt
@@ -145,7 +148,7 @@ runGridForSurroundingArea state = do
       | length possibleTraces == 1 = Just (pt, S.findMax possibleTraces)
       | otherwise = Just (pt, '.')
      where
-      possibleTraces = possibleTracesFromPoint grid' pt
+      possibleTraces = possibleTracesFromPoint grid' pt state._expectedNumberOfSteps
 
 {-
  - We have to have visited every non-obstructed tile in order to have
@@ -205,10 +208,34 @@ runGrid grid =
       grid
     & last
 
-possibleTracesFromPoint :: Grid Char -> Point -> S.Set Char
-possibleTracesFromPoint grid pt = result
-  where
-    result = uncurry possibleTraces $ adjacentConnectors grid pt
+possibleTracesFromPoint :: Grid Char -> Point -> Integer -> S.Set Char
+possibleTracesFromPoint grid pt maxSteps =
+  traceSet
+    & S.toList
+    & mapMaybe
+      ( \c -> case closedLoop grid pt c of
+          Nothing -> Just c -- Did not form a loop. Ok to keep
+          Just ln -> if ln < maxSteps then Nothing else Just c
+      )
+    & S.fromList
+ where
+  traceSet = uncurry possibleTraces $ adjacentConnectors grid pt
+
+closedLoop :: Grid Char -> Point -> Char -> Maybe Integer
+closedLoop grid' position ch = go position firstDirection 0 S.empty
+ where
+  firstDirection = S.findMin $ traceMap M.! ch
+  go :: Point -> Point -> Integer -> S.Set Point -> Maybe Integer
+  go pos facing steps visited
+    | position `S.member` visited = traceShow ("loop detected", visited) $ Just steps
+    | currentTrace == '.' = Nothing
+    | currentTrace == '#' = error "Searching for loop but hit an obstruction. This should not happen"
+    | otherwise = do
+        let moveDirection = traceMap M.! currentTrace & S.filter (/= facing) & S.toList & head
+        let next = pos + moveDirection
+        go next moveDirection (steps + 1) (S.insert pos visited)
+   where
+    currentTrace = M.findWithDefault '#' pos grid'
 
 possibleTraces :: [Point] -> [Point] -> S.Set Char
 possibleTraces connectors obstructions
@@ -253,7 +280,7 @@ gridCost grid =
 
 instance Show BoardState where
   show :: BoardState -> String
-  show state = "steps: " ++ show state._steps ++ " currentTile: " ++ [currentTile] ++ "position: " ++ show state._position ++ renderVectorMap newGrid
+  show state = "steps: " ++ show state._steps ++ " currentTile: " ++ [currentTile] ++ " position: " ++ show state._position ++ renderVectorMap newGrid
    where
     positionCharacter
       | state._facing == right = '>'
@@ -263,3 +290,4 @@ instance Show BoardState where
       | otherwise = '?' -- we shouldn't get to here
     newGrid = M.insert state._position positionCharacter state._grid
     currentTile = state._grid M.! state._position
+
