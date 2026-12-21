@@ -2,7 +2,6 @@ module Utils where
 
 import Common.FileUtils (getTestInputFile)
 import Text.Trifecta (Parser, foldResult, parseString)
-import Text.Trifecta.Result (Result)
 
 parseTestFile :: Int -> Parser a -> IO a
 parseTestFile day parser = do

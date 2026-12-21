@@ -18,7 +18,6 @@ import Control.Monad (guard)
 import Control.Monad.Reader (
   MonadReader (ask),
   Reader,
-  guard,
   runReader,
  )
 import Data.Function ((&))

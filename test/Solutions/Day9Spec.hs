@@ -9,6 +9,8 @@ import Solutions.Day9
 import Test.Hspec (Spec, describe, it, pending, shouldBe)
 import Text.RawString.QQ
 import Utils (parseTestFile)
+import Linear.V2
+import qualified Data.Set as S
 
 spec :: Spec
 spec = do
@@ -44,11 +46,14 @@ spec = do
 
   describe "detecting loops" $ do
     it "should detect a basic loop" $ do
+      pending
       -- let grid = enumerateMultilineStringToVectorMap easyLoop
-      easyLoop `shouldBe` ""
+      -- closedLoop grid (V2 0 0) 'F' `shouldBe` Just 9
 
 easyLoop :: String
-easyLoop =
-  [r|F--7
+easyLoop = drop 1 $
+  [r|
+F--7
 |..|
-L--J|]
+L--J
+|]
