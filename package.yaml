@@ -20,14 +20,12 @@ extra-source-files:
 description:         Please see the README on GitHub at <https://github.com/githubuser/AdventOfCode2026#readme>
 
 dependencies:
-- base >= 4.7 && < 5
+- base
 - advent-of-code-api >= 0.2.8
 - text
-- dotenv
 - transformers
 - trifecta
 - directory
-- text-format
 - containers
 - combinatorial
 - linear
@@ -44,6 +42,8 @@ dependencies:
 - search-algorithms
 - extra
 - linearEqSolver
+- hformat
+- yaml
 
 ghc-options:
   - -Wincomplete-patterns

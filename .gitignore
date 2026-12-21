@@ -4,3 +4,4 @@
 .deps
 res/input/
 tags
+.env.yaml
